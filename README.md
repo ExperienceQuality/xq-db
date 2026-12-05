@@ -13,7 +13,8 @@ Owns Neon database provisioning guards, Flyway migrations, and the migrated Post
 | Postgres | **18.7** (`PostgreSQL 18.7 (84da7d8) on aarch64-unknown-linux-gnu`) |
 | Migrator roles | `routine_migrator`, `exercise_migrator` |
 | App roles | `routine_app`, `exercise_app` |
-| Legacy database | `fitness` (still present; dropped in Step 5.1 / issue #3) |
+
+Production database is **`xq` only**. Legacy database `fitness` and old broad roles were dropped in Step 5.1 (`xq-db#3`) after both services cut over and passed Deployment Smoke Tests.
 
 ### Endpoints
 

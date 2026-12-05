@@ -10,7 +10,7 @@ Related: ADR-001 (Decouple database infrastructure from `xq-svc-routine` and `xq
 - **Branch:** `main`
 - **PostgreSQL version:** `PostgreSQL 18.7 (84da7d8) on aarch64-unknown-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit`
 - **New database:** `xq`
-- **Legacy database:** `fitness` (retained until both services pass Deployment Smoke Tests on `xq`, then dropped in Step 5 / `xq-db#3`)
+- **Legacy database:** `fitness` (retained through cutover; **dropped** in Step 5.1 / `xq-db#3` after both services passed Deployment Smoke Tests on `xq`)
 
 ## Manual Provisioning Steps Executed (Step 1.1)
 
