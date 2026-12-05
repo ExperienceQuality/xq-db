@@ -29,7 +29,7 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 ## Architecture
 
 - Neon project `xq`, branch `production`, active DB `xq`, schemas `routine` + `exercise`.
-- Roles: `routine_migrator`, `exercise_migrator`, `routine_app`, `exercise_app`. Legacy DB `fitness` remains until Step 5.1.
+- Roles: `routine_migrator`, `exercise_migrator`, `routine_app`, `exercise_app`. Legacy DB `fitness` and old broad roles dropped in Step 5.1 (`xq-db#3`).
 - Direct Neon endpoint for migrators; pooled for service app roles.
 - GitHub `production` environment secrets (values not in repo): `NEON_DIRECT_HOST`, `ROUTINE_MIGRATOR_PASSWORD`, `EXERCISE_MIGRATOR_PASSWORD`.
 
