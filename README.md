@@ -40,7 +40,7 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 
 | Path | Role |
 |------|------|
-| `client/{routine,exercise}-jooq/` | jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen not wired yet |
+| `client/{routine,exercise}-jooq/` | jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen from throwaway migrated DB |
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
@@ -62,6 +62,18 @@ bash scripts/lint-migrations.sh
 bash scripts/build-db.sh          # expect: exercise/routine version: 1, then xq database verified
 docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise > image/initdb/10-xq.sql
 bash scripts/publish-image.sh local   # smoke-test only; no push
+docker rm -f xq-db-ci
+```
+
+### jOOQ client codegen
+
+Requires a migrated throwaway DB from `scripts/build-db.sh` (container `xq-db-ci`, `jdbc:postgresql://localhost:5432/xq`, user `postgres` / password `ci`). Generated sources land under each module’s `build/generated-sources/jooq` (gitignored); they are not committed.
+
+```bash
+bash scripts/build-db.sh
+./gradlew :client:routine-jooq:jooqCodegen :client:exercise-jooq:jooqCodegen
+./gradlew :client:routine-jooq:compileJava :client:exercise-jooq:compileJava
+# optional JDBC overrides: -PxqJooqUrl=... -PxqJooqUser=... -PxqJooqPassword=...
 docker rm -f xq-db-ci
 ```
 
