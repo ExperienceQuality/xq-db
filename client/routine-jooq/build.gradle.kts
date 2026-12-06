@@ -6,4 +6,9 @@ base {
     archivesName.set("xq-db-routine-jooq")
 }
 
-description = "Generated jOOQ API for the routine schema (scaffold; codegen comes later)"
+description = "Generated jOOQ API for the routine schema"
+
+xqJooq {
+    schema.set("routine")
+    packageName.set("com.xq.db.routine")
+}
