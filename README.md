@@ -50,6 +50,7 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `image/initdb/10-xq.sql` | Generated pg_dump (gitignored); baked into the image in CI |
 | `scripts/lint-migrations.sh` | Naming + forbidden DDL lint |
 | `scripts/build-db.sh` | Throwaway Postgres 18.7: roles → guard → Flyway → privilege checks |
+| `scripts/codegen-jooq.sh` | After build-db: jOOQ codegen for both schemas + embed `xq-db.properties` into jars |
 | `scripts/publish-image.sh` | Build/smoke-test (and optionally push) GHCR tags `18.7-<sha>` + `18.7-latest` |
 | `scripts/migrate-prod.sh` | Guard → Flyway against Neon `xq` on the **direct** endpoint |
 
@@ -67,12 +68,26 @@ docker rm -f xq-db-ci
 
 ### jOOQ client codegen
 
-Requires a migrated throwaway DB from `scripts/build-db.sh` (container `xq-db-ci`, `jdbc:postgresql://localhost:5432/xq`, user `postgres` / password `ci`). Generated sources land under each module’s `build/generated-sources/jooq` (gitignored); they are not committed.
+Requires a migrated throwaway DB from `scripts/build-db.sh` (container `xq-db-ci`, `jdbc:postgresql://localhost:5432/xq`, user `postgres` / password `ci`). Generated Java and embedded pins are **not** committed:
+
+- Sources: `client/*/build/generated-sources/jooq`
+- Pins: `client/*/build/generated-resources/xq-db.properties` (also on each jar classpath)
+
+Each jar embeds:
+
+```properties
+xq.db.schema=<routine|exercise>
+xq.db.min.schema.version=<max applied Flyway version for that schema>
+xq.db.postgres.image=ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha>
+xq.db.postgres.image.latest=ghcr.io/experiencequality/xq-db-postgres:18.7-latest
+```
+
+Image SHA defaults to `git rev-parse HEAD` (full), matching `publish-image.sh` / `GITHUB_SHA`. Override with `XQ_DB_GIT_SHA` or `-PxqDbGitSha=...`.
 
 ```bash
 bash scripts/build-db.sh
-./gradlew :client:routine-jooq:jooqCodegen :client:exercise-jooq:jooqCodegen
-./gradlew :client:routine-jooq:compileJava :client:exercise-jooq:compileJava
+bash scripts/codegen-jooq.sh
+# equivalent: ./gradlew codegenJooq
 # optional JDBC overrides: -PxqJooqUrl=... -PxqJooqUser=... -PxqJooqPassword=...
 docker rm -f xq-db-ci
 ```

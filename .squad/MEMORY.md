@@ -12,6 +12,7 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 - `image/initdb/00-roles.sql` — test-only roles (`*_test` passwords); `10-xq.sql` gitignored dump from CI
 - `scripts/lint-migrations.sh` — naming + forbidden DDL
 - `scripts/build-db.sh` — throwaway `postgres:18.7-bookworm` + Flyway verify on localhost:5432
+- `scripts/codegen-jooq.sh` — after build-db: Gradle `codegenJooq` for both schemas + embed `xq-db.properties` into jars
 - `scripts/publish-image.sh` — build/smoke (optional `--push`) after `10-xq.sql` exists; tags `$PG_VERSION-<sha>` + `$PG_VERSION-latest`
 - `scripts/migrate-prod.sh` — guard → Flyway on Neon direct host (rejects `-pooler`)
 - `.github/workflows/ci.yml` — PR/main CI; never talks to Neon
@@ -32,7 +33,7 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 - Roles: `routine_migrator`, `exercise_migrator`, `routine_app`, `exercise_app`. Legacy DB `fitness` and old broad roles dropped in Step 5.1 (`xq-db#3`).
 - Direct Neon endpoint for migrators; pooled for service app roles.
 - GitHub `production` environment secrets (values not in repo): `NEON_DIRECT_HOST`, `ROUTINE_MIGRATOR_PASSWORD`, `EXERCISE_MIGRATOR_PASSWORD`.
-- **jOOQ clients (design + scaffold + codegen config):** `docs/jooq-client-codegen.md`. Gradle modules `client/{routine,exercise}-jooq` (`com.xq:xq-db-*-jooq`), convention plugin `xq.jooq-client` + `org.jooq.jooq-codegen-gradle`, pin `JOOQ_VERSION` in `versions.env` (currently `3.21.10`). Codegen introspects throwaway DB from `scripts/build-db.sh` (`localhost:5432/xq`, `postgres`/`ci`); packages `com.xq.db.{routine,exercise}`; excludes `flyway_schema_history`; forcedTypes UUID/OFFSETDATETIME/DECIMAL. Publish path + embedded pins not wired yet. Consumer **semver**; image SHA + min Flyway version **embedded** in jar properties. No Maven floating versions. Services keep query logic; no generated DAOs. Docker `18.7-latest` for local/dev only.
+- **jOOQ clients (design + scaffold + codegen + embed pins):** `docs/jooq-client-codegen.md`. Gradle modules `client/{routine,exercise}-jooq` (`com.xq:xq-db-*-jooq`), convention plugin `xq.jooq-client` + `org.jooq.jooq-codegen-gradle`, pin `JOOQ_VERSION` in `versions.env` (currently `3.21.10`). Codegen introspects throwaway DB from `scripts/build-db.sh` (`localhost:5432/xq`, `postgres`/`ci`); packages `com.xq.db.{routine,exercise}`; excludes `flyway_schema_history`; forcedTypes UUID/OFFSETDATETIME/DECIMAL. `writeXqDbProperties` + root `codegenJooq` / `scripts/codegen-jooq.sh` embed classpath `xq-db.properties` (schema, min Flyway version, `$PG_VERSION-<full-sha>` + `$PG_VERSION-latest` image tags) under `build/generated-resources` (gitignored). GitHub Packages publish path still T5. Consumer **semver**; No Maven floating versions. Services keep query logic; no generated DAOs. Docker `18.7-latest` for local/dev only.
 
 ## Testing strategy
 
