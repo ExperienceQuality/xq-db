@@ -113,13 +113,13 @@ Unchanged:
 3. Migrate prod via workflow (direct Neon endpoint).
 4. Labels: `expand` / `contract` / `db-change`.
 
-Added on successful `main` publish path: jOOQ codegen + GitHub Packages publish with semver + embedded pins.
+Added (T5, first cut): **Publish jOOQ clients** `workflow_dispatch` on `main` with required semver (optional dry-run). Runs `build-db.sh` → codegen/publish; embeds that commit’s SHA + Flyway max in jar properties. Not auto on every main merge (unsafe without a version); F4 may tie bumps to labels later.
 
 ## Open details (resolve during implementation)
 
 - Whether services switch `@PropertySource` to the jar classpath `xq-db.properties` in the same cutover (filename fixed at jar root).
-- Semver bump automation (PR label → version) vs manual input on publish workflow.
-- jOOQ OSS version pin and forcedTypes (`timestamptz` → `OffsetDateTime`, etc.).
+- Semver bump automation (PR label → version) — **first cut is manual** `workflow_dispatch` input on **Publish jOOQ clients** (see F4).
+- jOOQ OSS version pin and forcedTypes (`timestamptz` → `OffsetDateTime`, etc.) — pinned `JOOQ_VERSION=3.21.10`; forcedTypes shipped in T3.
 - Whether `recordVersionFields` includes `routines.version` in v1 codegen.
 
 ## Success criteria (design accepted when)
@@ -137,7 +137,7 @@ Ordered for a first delivery in **xq-db** (publish path only). Service SQL rewri
 | T2 | Pin `JOOQ_VERSION` in `versions.env`; document in README Versions section | T1 | implementer | **Done**: `JOOQ_VERSION=3.21.10`; Gradle reads via `buildSrc` |
 | T3 | jOOQ codegen config per schema against throwaway DB (exclude flyway history; forcedTypes for uuid/timestamptz/numeric) | T1, T2 | implementer | **Done** on `feat/jooq-client-codegen`: after `build-db.sh`, `jooqCodegen` + `compileJava` produce V1 `Tables`/`Records` only; `flyway_schema_history` excluded; forcedTypes UUID / OFFSETDATETIME / DECIMAL |
 | T4 | `scripts/codegen-jooq.sh` (or Gradle task wrapper): wait for Postgres → generate both schemas → write embedded `xq-db.properties` (image SHA, `18.7-latest`, min schema version, schema name) | T3 | implementer | **Done** on `feat/jooq-client-embed-pins`: `scripts/codegen-jooq.sh` + root `codegenJooq`; `writeXqDbProperties` queries Flyway max version and jars `xq-db.properties` (generated under `build/generated-resources`, not committed) |
-| T5 | Wire CI: on `main` publish path, run codegen after `build-db.sh`, before or beside image dump; publish both jars to GitHub Packages with explicit semver input/label rules | T4 | implementer | Successful `main` run publishes immutable semver artifacts; properties inside jar match that build’s image SHA + Flyway max version |
+| T5 | Wire CI: on `main` publish path, run codegen after `build-db.sh`, before or beside image dump; publish both jars to GitHub Packages with explicit semver input/label rules | T4 | implementer | **Done** on `feat/jooq-client-publish`: `workflow_dispatch` **Publish jOOQ clients** requires semver (`scripts/publish-jooq-clients.sh` + `-PxqDbClientVersion`); build-db → codegen/publish; jars embed that commit’s `GITHUB_SHA` + Flyway max. Image publish stays automatic; F4 may automate client semver later |
 | T6 | README: client consume instructions (one dep line, local vs CI image property, no Maven floating versions) | T5 | implementer | New contributor can depend on jar and load embedded pins without reading this design doc end-to-end |
 | T7 | Verify: lint + build-db + codegen + `publishToMavenLocal`; smoke that jar contains expected classes + properties | T4–T6 | tester | Observed commands pass locally or in CI; failures reported with logs |
 | T8 | Memory maintenance: record client layout + versioning convention in `.squad/MEMORY.md` | T6, T7 | memory-maintainer | Memory reflects shipped layout; status `UPDATED` |
