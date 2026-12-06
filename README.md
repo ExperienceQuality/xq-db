@@ -30,14 +30,18 @@ Single pin file: [`versions.env`](versions.env).
 ```
 PG_VERSION=18.7
 FLYWAY_VERSION=13.13.0
+JOOQ_VERSION=3.21.10
 ```
 
-CI and scripts resolve `postgres:$PG_VERSION-bookworm` → `postgres:18.7-bookworm`.
+CI and scripts resolve `postgres:$PG_VERSION-bookworm` → `postgres:18.7-bookworm`.  
+Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (see [`docs/jooq-client-codegen.md`](docs/jooq-client-codegen.md)).
 
 ## Layout
 
 | Path | Role |
 |------|------|
+| `client/{routine,exercise}-jooq/` | jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen not wired yet |
+| `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
 | `migrations/{routine,exercise}/` | Versioned table migrations (`V1` for both schemas) |

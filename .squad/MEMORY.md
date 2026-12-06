@@ -32,6 +32,7 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 - Roles: `routine_migrator`, `exercise_migrator`, `routine_app`, `exercise_app`. Legacy DB `fitness` and old broad roles dropped in Step 5.1 (`xq-db#3`).
 - Direct Neon endpoint for migrators; pooled for service app roles.
 - GitHub `production` environment secrets (values not in repo): `NEON_DIRECT_HOST`, `ROUTINE_MIGRATOR_PASSWORD`, `EXERCISE_MIGRATOR_PASSWORD`.
+- **jOOQ clients (design + scaffold):** `docs/jooq-client-codegen.md`. Gradle modules `client/{routine,exercise}-jooq` (`com.xq:xq-db-*-jooq`), convention plugin `xq.jooq-client`, pin `JOOQ_VERSION` in `versions.env` (currently `3.21.10`). Codegen/publish not wired yet. Target: generate from migrated throwaway DB on `main` publish path; consumer **semver**; image SHA + min Flyway version **embedded** in jar properties. No Maven floating versions. Services keep query logic; no generated DAOs. Docker `18.7-latest` for local/dev only.
 
 ## Testing strategy
 
