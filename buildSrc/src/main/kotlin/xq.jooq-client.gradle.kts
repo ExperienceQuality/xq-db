@@ -162,10 +162,19 @@ tasks.named<ProcessResources>("processResources") {
     dependsOn(writeXqDbProperties)
 }
 
+// sourcesJar is required by maven-publish (withSourcesJar); it reads generated dirs
+// without an automatic edge to jooqCodegen / writeXqDbProperties.
+tasks.named("sourcesJar") {
+    dependsOn("jooqCodegen", writeXqDbProperties)
+}
+
 publishing {
     publications {
         create<MavenPublication>("maven") {
             from(components["java"])
+            // Project name is routine-jooq / exercise-jooq; Maven coords are xq-db-*-jooq.
+            // Do not read archivesName here — subproject sets it after this convention runs.
+            artifactId = "xq-db-${project.name}"
         }
     }
     repositories {
