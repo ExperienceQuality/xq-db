@@ -9,3 +9,17 @@ tasks.register("printJooqVersion") {
         println("JOOQ_VERSION=${xqVersions["JOOQ_VERSION"]}")
     }
 }
+
+/**
+ * Regenerates both jOOQ clients and writes embedded xq-db.properties into each jar.
+ * Requires the throwaway DB from scripts/build-db.sh (see scripts/codegen-jooq.sh).
+ */
+tasks.register("codegenJooq") {
+    group = "build"
+    description =
+        "Run jOOQ codegen for routine + exercise and build jars with embedded xq-db.properties"
+    dependsOn(
+        ":client:routine-jooq:jar",
+        ":client:exercise-jooq:jar",
+    )
+}
