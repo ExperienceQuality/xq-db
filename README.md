@@ -63,7 +63,7 @@ Migrations must never create/drop/alter schemas, extensions, roles, or databases
 ```bash
 bash scripts/lint-migrations.sh
 bash scripts/build-db.sh          # expect: exercise/routine/portfolio version: 1, then xq database verified
-docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise > image/initdb/10-xq.sql
+docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise --schema=portfolio > image/initdb/10-xq.sql
 bash scripts/publish-image.sh local   # smoke-test only; no push
 docker rm -f xq-db-ci
 ```
@@ -127,7 +127,7 @@ Dual tags on each publish:
 | `ghcr.io/experiencequality/xq-db-postgres:18.7-latest` | Floating tip of the 18.7 line |
 
 - TEST ONLY — fixed passwords `<role>_test`; never deploy to prod.
-- Database name `xq`. Start with `-e POSTGRES_PASSWORD=<anything>`.
+- Database name `xq`. Schemas `routine`, `exercise`, and `portfolio` (fully migrated). Start with `-e POSTGRES_PASSWORD=<anything>`.
 - Prefer the SHA + min-schema pins embedded in `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md)). Until a service adopts the jar, keep pins in `src/main/resources/xq-db.properties`. Use `18.7-latest` only when a floating tip is intentional.
 - Local pull: `docker login ghcr.io` with a PAT that has `read:packages`.
 
