@@ -45,7 +45,7 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
-| `migrations/{routine,exercise}/` | Versioned table migrations (`V1` for both schemas) |
+| `migrations/{routine,exercise,portfolio}/` | Versioned table migrations (`V1` per schema) |
 | `image/Dockerfile` | TEST-ONLY migrated Postgres image (`POSTGRES_DB=xq`) |
 | `image/initdb/00-roles.sql` | Test-only roles/grants (`*_test` passwords) |
 | `image/initdb/10-xq.sql` | Generated pg_dump (gitignored); baked into the image in CI |
@@ -62,7 +62,7 @@ Migrations must never create/drop/alter schemas, extensions, roles, or databases
 
 ```bash
 bash scripts/lint-migrations.sh
-bash scripts/build-db.sh          # expect: exercise/routine version: 1, then xq database verified
+bash scripts/build-db.sh          # expect: exercise/routine/portfolio version: 1, then xq database verified
 docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise > image/initdb/10-xq.sql
 bash scripts/publish-image.sh local   # smoke-test only; no push
 docker rm -f xq-db-ci
