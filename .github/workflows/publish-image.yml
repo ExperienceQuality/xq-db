@@ -31,7 +31,7 @@ jobs:
       - name: Build migrated database
         run: bash scripts/build-db.sh
       - name: Dump xq
-        run: docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise > image/initdb/10-xq.sql
+        run: docker exec xq-db-ci pg_dump -U postgres -d xq --schema=routine --schema=exercise --schema=portfolio > image/initdb/10-xq.sql
       - name: Log in to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
