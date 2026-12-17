@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates both jOOQ clients and embeds xq-db.properties into the client jars.
+# Regenerates all jOOQ clients and embeds xq-db.properties into the client jars.
 # Prerequisite: throwaway migrated DB from scripts/build-db.sh (container xq-db-ci,
 # jdbc:postgresql://localhost:5432/xq, user postgres / password ci).
 #
@@ -37,7 +37,7 @@ echo "codegen-jooq: regenerating clients + embeds (PG_VERSION=$PG_VERSION sha=$X
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-for schema in routine exercise; do
+for schema in routine exercise portfolio; do
   props_jar=""
   for candidate in client/"${schema}"-jooq/build/libs/xq-db-"${schema}"-jooq-*.jar; do
     case "$candidate" in

@@ -31,7 +31,7 @@ We want generated, schema-typed Java clients so services stop hand-maintaining c
 
 Pipeline after `scripts/build-db.sh` (throwaway Postgres with guards + Flyway applied):
 
-1. Run jOOQ codegen per schema (`routine`, `exercise`).
+1. Run jOOQ codegen per schema (`routine`, `exercise`, `portfolio`).
 2. Exclude `flyway_schema_history`.
 3. Publish jars, then continue existing dump → image publish on `main`.
 
@@ -43,10 +43,11 @@ Do not parse migration SQL for codegen. Introspection matches what CI already ve
 |----------|------------------------------|----------|
 | Routine client | `com.xq:xq-db-routine-jooq` | Generated jOOQ for `routine` + embedded pin properties |
 | Exercise client | `com.xq:xq-db-exercise-jooq` | Generated jOOQ for `exercise` + embedded pin properties |
+| Portfolio client | `com.xq:xq-db-portfolio-jooq` | Generated jOOQ for `portfolio` + embedded pin properties |
 
 Generated surface: tables, records, keys/indexes as useful. **No DAOs.**
 
-Package namespaces (proposed): `com.xq.db.routine` / `com.xq.db.exercise`.
+Package namespaces: `com.xq.db.routine`, `com.xq.db.exercise`, `com.xq.db.portfolio`.
 
 ### 3. Consumer-facing version: semver (not git SHA)
 
@@ -89,7 +90,7 @@ Never use Maven dynamic `latest` / version ranges for service releases.
 
 Owned by **xq-db**, not by each service:
 
-- Proposed tree: `client/` Gradle multi-project (`routine-jooq`, `exercise-jooq`).
+- `client/` Gradle multi-project (`routine-jooq`, `exercise-jooq`, `portfolio-jooq`).
 - `JOOQ_VERSION` (and related pins) in `versions.env` alongside `PG_VERSION` / `FLYWAY_VERSION`.
 - CI on `main`: lint → build-db → codegen → publish packages → dump → publish image.
 - Generated sources are **not** committed; CI generates and publishes.
@@ -113,7 +114,7 @@ Unchanged:
 3. Migrate prod via workflow (direct Neon endpoint).
 4. Labels: `expand` / `contract` / `db-change`.
 
-Added (T5, first cut): **Publish jOOQ clients** `workflow_dispatch` on `main` with required semver (optional dry-run). Runs `build-db.sh` → codegen/publish; embeds that commit’s SHA + Flyway max in jar properties. Not auto on every main merge (unsafe without a version); F4 may tie bumps to labels later.
+Added (T5, first cut): **Publish jOOQ clients** `workflow_dispatch` on `main` with required `schema` + semver (optional dry-run). Publishes **one** schema’s jar per run. Runs `build-db.sh` → codegen/publish; embeds that commit’s SHA + Flyway max in jar properties. Not auto on every main merge (unsafe without a version); F4 may tie bumps to labels later.
 
 ## Open details (resolve during implementation)
 
