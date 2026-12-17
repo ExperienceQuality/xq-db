@@ -10,13 +10,14 @@ Adoption is **optional and owned by each service**. This repo ships the jars and
 |----------|-------------------|---------|
 | Routine client | `com.xq:xq-db-routine-jooq` | `com.xq.db.routine` |
 | Exercise client | `com.xq:xq-db-exercise-jooq` | `com.xq.db.exercise` |
+| Portfolio client | `com.xq:xq-db-portfolio-jooq` | `com.xq.db.portfolio` |
 
 Each jar includes:
 
 - Generated jOOQ `Tables` / `Records` for that schema (no DAOs)
 - Classpath-root `xq-db.properties` with image SHA + minimum Flyway version for that publish
 
-Bump **one semver** to refresh types and pins together. Do not treat the git SHA as the Maven version.
+Each schema has its **own semver**. Bump only the coordinate you need; types and pins move with that jar. Do not treat the git SHA as the Maven version.
 
 ## Add the dependency
 

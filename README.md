@@ -51,8 +51,8 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `image/initdb/10-xq.sql` | Generated pg_dump (gitignored); baked into the image in CI |
 | `scripts/lint-migrations.sh` | Naming + forbidden DDL lint |
 | `scripts/build-db.sh` | Throwaway Postgres 18.7: roles → guard → Flyway → privilege checks |
-| `scripts/codegen-jooq.sh` | After build-db: jOOQ codegen for both schemas + embed `xq-db.properties` into jars |
-| `scripts/publish-jooq-clients.sh` | After build-db: codegen + publish `com.xq:xq-db-*-jooq` with explicit semver (`--local` for Maven local) |
+| `scripts/codegen-jooq.sh` | After build-db: jOOQ codegen for routine/exercise/portfolio + embed `xq-db.properties` into jars |
+| `scripts/publish-jooq-clients.sh` | After build-db: codegen + publish one `com.xq:xq-db-<schema>-jooq` (`<schema> <semver>`; `--local` for Maven local) |
 | `scripts/publish-image.sh` | Build/smoke-test (and optionally push) GHCR tags `18.7-<sha>` + `18.7-latest` |
 | `scripts/migrate-prod.sh` | Guard → Flyway against Neon `xq` on the **direct** endpoint |
 
@@ -96,18 +96,18 @@ docker rm -f xq-db-ci
 
 ### Publish jOOQ clients (GitHub Packages)
 
-Coordinates: `com.xq:xq-db-routine-jooq` / `com.xq:xq-db-exercise-jooq` at  
+Coordinates: `com.xq:xq-db-routine-jooq`, `com.xq:xq-db-exercise-jooq`, and `com.xq:xq-db-portfolio-jooq` at  
 `https://maven.pkg.github.com/ExperienceQuality/xq-db`.
 
-**Version is always an explicit semver** (no Maven `latest`, no git SHA as the Maven version). First cut is **manual**: Actions → **Publish jOOQ clients** on `main` with required `version` (optional `dry_run` → `publishToMavenLocal` only). Image publish after CI remains separate and automatic; run client publish from the same `main` commit when consumers need a new jar. Both schemas share one version input for now (independent per-schema versions are a later option).
+**Version is always an explicit semver** (no Maven `latest`, no git SHA as the Maven version). First cut is **manual**: Actions → **Publish jOOQ clients** on `main` with required `schema` and `version` (optional `dry_run` → `publishToMavenLocal` only). Each schema has its own semver; publish `routine`, `exercise`, and `portfolio` independently. Image publish after CI remains separate and automatic; run client publish from the same `main` commit when consumers need a new jar.
 
 Local:
 
 ```bash
 bash scripts/build-db.sh
-bash scripts/publish-jooq-clients.sh 1.0.0 --local   # ~/.m2 only
+bash scripts/publish-jooq-clients.sh portfolio 1.0.0 --local   # ~/.m2 only
 # Real Packages publish (needs GITHUB_ACTOR + GITHUB_TOKEN with packages:write):
-# bash scripts/publish-jooq-clients.sh 1.0.0
+# bash scripts/publish-jooq-clients.sh portfolio 1.0.0
 docker rm -f xq-db-ci
 ```
 
@@ -146,7 +146,7 @@ Order per schema: guard → Flyway info → migrate → guard → validate → i
 
 1. PR → CI (`Guard and migrations`) on throwaway Postgres 18.7  
 2. Merge to `main` → **Publish image** pushes `…:18.7-<sha>` and `…:18.7-latest`  
-3. When a new client jar is needed: **Actions → Publish jOOQ clients** on `main` with explicit semver (embeds that commit’s image SHA + Flyway max)  
+3. When a new client jar is needed: **Actions → Publish jOOQ clients** on `main` with `schema` + explicit semver (embeds that commit’s image SHA + Flyway max for that schema only)  
 4. Services that use the client bump `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md))  
 5. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
 

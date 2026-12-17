@@ -8,8 +8,16 @@ name: Publish jOOQ clients
 on:
   workflow_dispatch:
     inputs:
+      schema:
+        description: Schema whose client jar to publish (routine, exercise, or portfolio).
+        required: true
+        type: choice
+        options:
+          - routine
+          - exercise
+          - portfolio
       version:
-        description: Semver for both client jars (e.g. 1.0.0). No SNAPSHOT or latest.
+        description: Semver for that schema's client jar (e.g. 1.0.0). No SNAPSHOT or latest.
         required: true
         type: string
       dry_run:
@@ -53,7 +61,7 @@ jobs:
         env:
           GITHUB_SHA: ${{ github.sha }}
           XQ_DB_GIT_SHA: ${{ github.sha }}
-        run: bash scripts/publish-jooq-clients.sh "${{ inputs.version }}" --local
+        run: bash scripts/publish-jooq-clients.sh "${{ inputs.schema }}" "${{ inputs.version }}" --local
 
       - name: Publish jOOQ clients to GitHub Packages
         if: ${{ !inputs.dry_run }}
@@ -62,7 +70,7 @@ jobs:
           XQ_DB_GIT_SHA: ${{ github.sha }}
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/publish-jooq-clients.sh "${{ inputs.version }}"
+        run: bash scripts/publish-jooq-clients.sh "${{ inputs.schema }}" "${{ inputs.version }}"
 
       - name: Tear down
         if: always()
