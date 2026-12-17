@@ -2,20 +2,20 @@
 
 Status: Accepted (design)  
 Date: 2026-12-06  
-Related: README release flow, GHCR test image publish, `xq-svc-routine` / `xq-svc-exercise`
+Related: README release flow, GHCR test image publish, `xq-svc-routine` / `xq-svc-exercice` / `xq-svc-portfolio`
 
 ## Problem
 
-`xq-db` already owns Neon guards, Flyway migrations, and the migrated Postgres test image. Consumer services (`xq-svc-routine`, `xq-svc-exercise`) keep runtime data-access code and today issue string SQL through Spring `JdbcClient`.
+`xq-db` already owns Neon guards, Flyway migrations, and the migrated Postgres test image. Consumer services keep their own **runtime** data access: Spring `JdbcClient` in `xq-svc-routine` and `xq-svc-exercice`, Spring Data JPA in `xq-svc-portfolio`. Tests still need typed schema APIs plus the image SHA and Flyway pin without each service running codegen.
 
-We want generated, schema-typed Java clients so services stop hand-maintaining column/table strings, without forcing each service to run codegen or remember image SHAs and Flyway pins.
+We want generated, schema-typed Java clients **for tests only**, without forcing each service to run codegen or remember image SHAs and Flyway pins.
 
 ## Goals
 
 - Generate **jOOQ** table/record APIs from the **migrated** database (same truth as Flyway + test image).
-- Publish **per-schema** Maven artifacts to GitHub Packages.
-- Give consumers **one human version** to bump; embed image SHA + minimum schema version inside the jar.
-- Keep query/repository logic in the services (no generated DAOs).
+- Publish **per-schema** Maven artifacts to GitHub Packages as **test-only** dependencies.
+- Give test consumers **one human version** to bump; embed image SHA + minimum schema version inside the jar.
+- Keep production query/repository logic in the services (JdbcClient or Spring Data JPA; no generated DAOs; jars never on the runtime classpath).
 - Keep expand/contract and existing image publish flow intact.
 
 ## Non-goals (this phase)
@@ -54,7 +54,7 @@ Package namespaces: `com.xq.db.routine`, `com.xq.db.exercise`, `com.xq.db.portfo
 Consumers depend on a **stable semver**, for example:
 
 ```gradle
-implementation 'com.xq:xq-db-routine-jooq:1.2.0'
+testImplementation 'com.xq:xq-db-routine-jooq:1.2.0'
 ```
 
 Bump rules:
@@ -80,7 +80,7 @@ xq.db.postgres.image=ghcr.io/experiencequality/xq-db-postgres:18.7-<sha>
 xq.db.postgres.image.latest=ghcr.io/experiencequality/xq-db-postgres:18.7-latest
 ```
 
-Services already load `xq-db.properties` for the F2 image pin and schema-version guard. After adoption they consume the **jar’s** properties (or a thin copy step), so bumping the jOOQ dependency updates image SHA + min Flyway version together.
+Tests load `xq-db.properties` for the F2 image pin and schema-version guard (Testcontainers). Taking the jar as `testImplementation` updates image SHA + min Flyway version together.
 
 **Local/dev** may use `xq.db.postgres.image.latest`.  
 **CI and reproducible tests** use the SHA property.  
@@ -97,13 +97,13 @@ Owned by **xq-db**, not by each service:
 
 ### 6. Runtime in services
 
-- Services keep Spring JDBC `DataSource` / Hikari (schema via `search_path` / `hikari.schema` as today).
-- Prefer **jOOQ core + existing DataSource** over requiring `spring-boot-starter-jooq` on day one.
-- Adoption is phased: publish first, then rewrite queries service-side.
+- jOOQ jars are **test-only**. They are not a runtime dependency of any service.
+- Production data access: Spring `JdbcClient` (`xq-svc-routine`, `xq-svc-exercice`) or Spring Data JPA (`xq-svc-portfolio`).
+- Services keep their existing `DataSource` / Hikari (schema via `search_path` / `hikari.schema` as today). Tests may use jOOQ `Tables` / `Records` against Testcontainers.
 
 ## Consumer mental model
 
-> Bump `com.xq:xq-db-<schema>-jooq` when a release notes a schema-ready client. One dependency line. No manual image SHA edits.
+> Add `testImplementation 'com.xq:xq-db-<schema>-jooq:<semver>'` when tests need typed tables or the embedded image pin. Production code does not take this jar.
 
 ## Compatibility with existing release flow
 
@@ -118,7 +118,7 @@ Added (T5, first cut): **Publish jOOQ clients** `workflow_dispatch` on `main` wi
 
 ## Open details (resolve during implementation)
 
-- Whether a service switches `@PropertySource` to the jar classpath `xq-db.properties` (filename fixed at jar root; see [`how_to_use.md`](how_to_use.md)) — consumer choice.
+- Whether tests switch `@PropertySource` to the jar classpath `xq-db.properties` (filename fixed at jar root; see [`how_to_use.md`](how_to_use.md)) — consumer choice.
 - Semver bump automation (PR label → version) — **first cut is manual** `workflow_dispatch` input on **Publish jOOQ clients**.
 - jOOQ OSS version pin and forcedTypes (`timestamptz` → `OffsetDateTime`, etc.) — pinned `JOOQ_VERSION=3.21.10`; forcedTypes shipped in T3.
 - Whether `recordVersionFields` includes `routines.version` in v1 codegen.
@@ -130,7 +130,7 @@ Added (T5, first cut): **Publish jOOQ clients** `workflow_dispatch` on `main` wi
 
 ## Implementation task breakdown
 
-Ordered for a first delivery in **xq-db** (publish path only). Service SQL rewrites are separate follow-on deliveries.
+Ordered for a first delivery in **xq-db** (publish path only). Production services do not rewrite queries onto jOOQ.
 
 | ID | Task | Depends on | Owner | Acceptance criteria |
 |----|------|------------|-------|---------------------|
@@ -143,15 +143,15 @@ Ordered for a first delivery in **xq-db** (publish path only). Service SQL rewri
 | T7 | Verify: lint + build-db + codegen + `publishToMavenLocal`; smoke that jar contains expected classes + properties | T4–T6 | tester | **Done** on `main` @ `e20fa8a` (2026-12-06): lint OK; build-db `exercise/routine version: 1`; codegen + `publish-jooq-clients.sh 0.0.0-T7-VERIFY --local` OK; jars have V1 Tables/Records + embedded pins; no flyway history classes; rejects `latest` / `SNAPSHOT`. Packages `1.0.0` published via Actions run `47675832035`. Re-smoke on `feat/jooq-client-t7-t8`: `lint-migrations.sh` OK; jar tf on existing T7-VERIFY jars + reject rules OK (full build-db/codegen not re-run; container lacked migrated schemas) |
 | T8 | Memory maintenance: record client layout + versioning convention in `.squad/MEMORY.md` | T6, T7 | memory-maintainer | **Done** on `feat/jooq-client-t7-t8`: MEMORY + lessons (`delivery-jooq-client-1-0-0`, `lesson-jooq-pin-key-rename`); status `UPDATED`; Packages `1.0.0` recorded |
 
-### Consumer adoption (not xq-db tasks)
+### Consumer tests (not xq-db tasks)
 
-xq-db **ships** jars + [`how_to_use.md`](how_to_use.md). Whether / when a service depends on them, remaps pin keys, or rewrites SQL to the jOOQ DSL is **up to that consumer** — not a hard rule or backlog owned here.
+xq-db **ships** test-only jars + [`how_to_use.md`](how_to_use.md). Whether a service’s **tests** take the jar, remap pin keys, or use generated `Tables` in fixtures is **up to that consumer**. Production code stays on JdbcClient or Spring Data JPA — not a jOOQ runtime adoption backlog.
 
 Optional later **inside xq-db** (also not required): automate semver from `expand`/`contract` labels (publish stays manual `workflow_dispatch` until someone wants that).
 
 ### Out of scope for the xq-db client path
 
-- Mandating service repository refactors
+- Mandating service repository refactors or production jOOQ adoption
 - Contract migrations
 - Changing Neon/prod migrate workflow
 - Committing generated Java sources to git

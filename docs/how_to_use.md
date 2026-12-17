@@ -1,8 +1,8 @@
 # How to use xq-db jOOQ clients
 
-Consumer guide for the published schema jars. Design / codegen details: [`jooq-client-codegen.md`](jooq-client-codegen.md).
+Test-only consumer guide for the published schema jars. Design / codegen details: [`jooq-client-codegen.md`](jooq-client-codegen.md).
 
-Adoption is **optional and owned by each service**. This repo ships the jars and pins; it does not require consumers to migrate on a fixed schedule.
+The jOOQ clients are **test-only**. They are not a runtime dependency of any service. Production data access stays in the service: Spring `JdbcClient` for `xq-svc-routine` and `xq-svc-exercice`, Spring Data JPA for `xq-svc-portfolio`.
 
 ## What you get
 
@@ -17,13 +17,13 @@ Each jar includes:
 - Generated jOOQ `Tables` / `Records` for that schema (no DAOs)
 - Classpath-root `xq-db.properties` with image SHA + minimum Flyway version for that publish
 
-Each schema has its **own semver**. Bump only the coordinate you need; types and pins move with that jar. Do not treat the git SHA as the Maven version.
+Each schema has its **own semver**. Bump only the **test** coordinate you need; types and pins move with that jar. Do not treat the git SHA as the Maven version.
 
 ## Add the dependency
 
 Registry: `https://maven.pkg.github.com/ExperienceQuality/xq-db`
 
-Pin an **exact semver**. Do not use Maven/Gradle floating versions (`latest`, `1.+`, `SNAPSHOT`).
+Pin an **exact semver**. Do not use Maven/Gradle floating versions (`latest`, `1.+`, `SNAPSHOT`). Use `testImplementation` only.
 
 ```gradle
 repositories {
@@ -38,52 +38,49 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.xq:xq-db-routine-jooq:1.0.0'   // or xq-db-exercise-jooq
-    // Prefer jOOQ core + your existing DataSource; spring-boot-starter-jooq is optional.
-    implementation 'org.jooq:jooq'  // version may come from the client’s transitive dep
+    testImplementation 'com.xq:xq-db-routine-jooq:1.0.0'   // or xq-db-exercise-jooq / xq-db-portfolio-jooq
+    // jOOQ core comes transitively from the client; keep it on the test classpath only.
 }
 ```
 
-Same credential pattern as [jvm-test-kit](https://github.com/ExperienceQuality/jvm-test-kit): supply `GITHUB_ACTOR` + `GITHUB_TOKEN` at runtime (`packages: read` in CI). Do not commit tokens or rely on `mavenLocal()` in production builds.
+Same credential pattern as [jvm-test-kit](https://github.com/ExperienceQuality/jvm-test-kit): supply `GITHUB_ACTOR` + `GITHUB_TOKEN` at runtime (`packages: read` in CI). Do not commit tokens.
 
 ## Embedded pins
 
-Each jar ships classpath-root `xq-db.properties`:
+Each jar ships classpath-root `xq-db.properties` for **tests** (Testcontainers image pin and schema-version guard):
 
 | Property | Purpose |
 |----------|---------|
-| `xq.db.schema` | Schema name (`routine` / `exercise`) |
+| `xq.db.schema` | Schema name (`routine` / `exercise` / `portfolio`) |
 | `xq.db.min.schema.version` | Floor for `SchemaVersionGuard` (Flyway max at publish) |
 | `xq.db.postgres.image` | Immutable SHA tag — use in **CI / reproducible tests** |
-| `xq.db.postgres.image.latest` | Floating `18.7-latest` — **local/dev only** |
+| `xq.db.postgres.image.latest` | Floating `18.7-latest` — **local test runs only** |
 
-Load with `@PropertySource("classpath:xq-db.properties")` once the jar is on the classpath. Prefer the jar resource over a hand-copied `src/main/resources/xq-db.properties` so bumping the client updates pins together.
+Load with `@PropertySource("classpath:xq-db.properties")` from the **test** classpath. Prefer the jar resource over a hand-copied `src/test/resources/xq-db.properties` so bumping the test client updates pins together.
 
 Wire `SchemaVersionGuard` / Testcontainers to `xq.db.min.schema.version` and `xq.db.postgres.image`. Override to `xq.db.postgres.image.latest` only for local convenience.
 
-**Pin key note:** the jar uses `xq.db.min.schema.version`. Some services still use an older `xq.db.schema.min-version` key — remap if/when you adopt the jar.
+**Pin key note:** the jar uses `xq.db.min.schema.version`. Some services still use an older `xq.db.schema.min-version` key — remap in tests if/when you take the jar.
 
-## Using generated types
+## Using generated types in tests
 
-Keep query ownership in the service. Typical Spring JDBC setup:
+Keep production query ownership in the service (`JdbcClient` or Spring Data JPA). In tests, import `com.xq.db.<schema>.Tables` for typed assertions or fixtures against the throwaway / Testcontainers database.
 
-1. Keep your existing Hikari/`DataSource` (`hikari.schema` / `search_path` as today).
-2. Build a jOOQ `DSLContext` from that `DataSource` when you want typed SQL.
-3. Import `com.xq.db.<schema>.Tables` / table classes and write queries in the service.
-
-Example sketch (routine):
+Example sketch (routine, test):
 
 ```java
 import static com.xq.db.routine.Tables.ROUTINES;
+import static org.assertj.core.api.Assertions.assertThat;
 
-DSLContext dsl = DSL.using(dataSource, SQLDialect.POSTGRES);
+DSLContext dsl = DSL.using(testDataSource, SQLDialect.POSTGRES);
 
-var rows = dsl.selectFrom(ROUTINES)
+var ids = dsl.select(ROUTINES.ID)
+    .from(ROUTINES)
     .where(ROUTINES.ARCHIVED_AT.isNull())
-    .fetch();
-```
+    .fetch(ROUTINES.ID);
 
-You can adopt the jar for **pins only** first and keep string `JdbcClient` SQL until you choose to rewrite queries.
+assertThat(ids).isNotEmpty();
+```
 
 ## Related docs
 

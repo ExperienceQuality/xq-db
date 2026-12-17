@@ -40,8 +40,8 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 
 | Path | Role |
 |------|------|
-| `client/{routine,exercise}-jooq/` | jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen from throwaway migrated DB |
-| `docs/how_to_use.md` | Consumer guide for jOOQ client jars (deps, pins, typed queries) |
+| `client/{routine,exercise,portfolio}-jooq/` | Test-only jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen from throwaway migrated DB |
+| `docs/how_to_use.md` | Test-only consumer guide for jOOQ client jars (test deps, pins, typed assertions) |
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
@@ -113,9 +113,11 @@ docker rm -f xq-db-ci
 
 Embedded `xq-db.properties` in each jar must match that build’s image SHA (`GITHUB_SHA` / `XQ_DB_GIT_SHA`) and Flyway max version for the schema.
 
-## Consume jOOQ clients
+## Consume jOOQ clients (test-only)
 
-See **[`docs/how_to_use.md`](docs/how_to_use.md)** — dependency, GH Packages credentials, embedded pins, and typed-query sketch. Design background: [`docs/jooq-client-codegen.md`](docs/jooq-client-codegen.md).
+jOOQ jars are **test-only** (`testImplementation`). They are not a runtime dependency. Production data access is Spring `JdbcClient` (`xq-svc-routine`, `xq-svc-exercice`) or Spring Data JPA (`xq-svc-portfolio`).
+
+See **[`docs/how_to_use.md`](docs/how_to_use.md)** — test dependency, GH Packages credentials, Testcontainers pins, and a test-only typed-query sketch. Design background: [`docs/jooq-client-codegen.md`](docs/jooq-client-codegen.md).
 
 ## Test image (GHCR)
 
@@ -128,7 +130,7 @@ Dual tags on each publish:
 
 - TEST ONLY — fixed passwords `<role>_test`; never deploy to prod.
 - Database name `xq`. Schemas `routine`, `exercise`, and `portfolio` (fully migrated). Start with `-e POSTGRES_PASSWORD=<anything>`.
-- Prefer the SHA + min-schema pins embedded in `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md)). Until a service adopts the jar, keep pins in `src/main/resources/xq-db.properties`. Use `18.7-latest` only when a floating tip is intentional.
+- Prefer the SHA + min-schema pins embedded in `com.xq:xq-db-*-jooq` for **tests** (see [`docs/how_to_use.md`](docs/how_to_use.md)). Until tests take the jar, keep pins in `src/test/resources/xq-db.properties`. Use `18.7-latest` only when a floating tip is intentional.
 - Local pull: `docker login ghcr.io` with a PAT that has `read:packages`.
 
 Published automatically after CI succeeds on `main` (`Publish image` workflow), or via `workflow_dispatch` on `main`.
@@ -147,7 +149,7 @@ Order per schema: guard → Flyway info → migrate → guard → validate → i
 1. PR → CI (`Guard and migrations`) on throwaway Postgres 18.7  
 2. Merge to `main` → **Publish image** pushes `…:18.7-<sha>` and `…:18.7-latest`  
 3. When a new client jar is needed: **Actions → Publish jOOQ clients** on `main` with `schema` + explicit semver (embeds that commit’s image SHA + Flyway max for that schema only)  
-4. Services that use the client bump `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md))  
+4. Tests that use the client bump `testImplementation` `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md))  
 5. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
 
 ## Expand / contract
