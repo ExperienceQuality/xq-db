@@ -45,6 +45,40 @@ dependencies {
 
 Same credential pattern as [jvm-test-kit](https://github.com/ExperienceQuality/jvm-test-kit): supply `GITHUB_ACTOR` + `GITHUB_TOKEN` at runtime (`packages: read` in CI). Do not commit tokens.
 
+## Test database connection
+
+**TEST ONLY — never production.** There is **no shared Neon nonprod branch**; tests use the GHCR migrated image. Role names, passwords, JDBC URL, and `docker run` smoke steps are canonical in the README **[Test image (GHCR)](../README.md#test-image-ghcr)** section.
+
+| Setting | Value |
+|---------|--------|
+| JDBC URL | `jdbc:postgresql://localhost:5432/xq` (or the host/port Testcontainers maps) |
+| App user (portfolio) | `portfolio_app` / `portfolio_app_test` |
+| Schema | `search_path` on the app role is `portfolio` — use `portfolio.asset` or unqualified `asset` when connected as `portfolio_app` |
+
+### Testcontainers (pin the immutable image)
+
+In **CI and reproducible tests**, use `xq.db.postgres.image` from the jOOQ jar’s `xq-db.properties` (SHA tag). Use `xq.db.postgres.image.latest` (`18.7-latest`) only for occasional local runs.
+
+```java
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
+// e.g. ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha> from xq.db.postgres.image
+String image = /* load from classpath xq-db.properties */;
+
+try (PostgreSQLContainer<?> db = new PostgreSQLContainer<>(
+        DockerImageName.parse(image).asCompatibleSubstituteFor("postgres"))
+        .withDatabaseName("xq")
+        .withUsername("portfolio_app")
+        .withPassword("portfolio_app_test")) {
+    db.start();
+    String jdbcUrl = db.getJdbcUrl(); // same DB; use portfolio_app credentials
+    // ...
+}
+```
+
+`portfolio_app` can read and write portfolio tables; `unit_transaction`, `asset_price`, and `fx_rate` stay append-only via triggers (see README).
+
 ## Embedded pins
 
 Each jar ships classpath-root `xq-db.properties` for **tests** (Testcontainers image pin and schema-version guard):

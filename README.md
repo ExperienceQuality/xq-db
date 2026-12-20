@@ -121,19 +121,68 @@ See **[`docs/how_to_use.md`](docs/how_to_use.md)** — test dependency, GH Packa
 
 ## Test image (GHCR)
 
+**TEST ONLY — never production.** There is **no shared Neon nonprod branch**; local dev and automated tests use this published image (or the throwaway DB from `scripts/build-db.sh` in xq-db CI).
+
 Dual tags on each publish:
 
 | Tag | Meaning |
 |-----|---------|
-| `ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha>` | Immutable pin (cutovers / F2) |
-| `ghcr.io/experiencequality/xq-db-postgres:18.7-latest` | Floating tip of the 18.7 line |
+| `ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha>` | Immutable pin — use in **CI / reproducible tests** |
+| `ghcr.io/experiencequality/xq-db-postgres:18.7-latest` | Floating tip — **local convenience only** |
 
-- TEST ONLY — fixed passwords `<role>_test`; never deploy to prod.
-- Database name `xq`. Schemas `routine`, `exercise`, and `portfolio` (fully migrated). Start with `-e POSTGRES_PASSWORD=<anything>`.
-- Prefer the SHA + min-schema pins embedded in `com.xq:xq-db-*-jooq` for **tests** (see [`docs/how_to_use.md`](docs/how_to_use.md)). Until tests take the jar, keep pins in `src/test/resources/xq-db.properties`. Use `18.7-latest` only when a floating tip is intentional.
-- Local pull: `docker login ghcr.io` with a PAT that has `read:packages`.
+Published automatically after CI succeeds on `main` (`Publish image` workflow), or via `workflow_dispatch` on `main`. Pull: `docker login ghcr.io` with a PAT that has `read:packages`.
 
-Published automatically after CI succeeds on `main` (`Publish image` workflow), or via `workflow_dispatch` on `main`.
+### Connection settings
+
+Values below match `image/Dockerfile` (`POSTGRES_DB=xq`) and `image/initdb/00-roles.sql`. The image listens on the Postgres default port **5432** (not overridden in the Dockerfile).
+
+| Setting | Value |
+|---------|--------|
+| Database | `xq` |
+| Host (local Docker) | `localhost` |
+| Port | `5432` |
+| JDBC URL template | `jdbc:postgresql://localhost:5432/xq` |
+| Superuser | `postgres` — password is whatever you pass as `POSTGRES_PASSWORD` at `docker run` |
+| Schema for app code | Connect as `<schema>_app`; the role’s `search_path` is set to that schema (no extra URL params required) |
+
+| Role | Password | `search_path` | Typical use |
+|------|----------|---------------|-------------|
+| `postgres` | your `POSTGRES_PASSWORD` | (default) | Break-glass / debugging only |
+| `routine_app` | `routine_app_test` | `routine` | Service tests against routine |
+| `routine_migrator` | `routine_migrator_test` | (default) | Flyway against routine (xq-db scripts) |
+| `exercise_app` | `exercise_app_test` | `exercise` | Service tests against exercise |
+| `exercise_migrator` | `exercise_migrator_test` | (default) | Flyway against exercise (xq-db scripts) |
+| `portfolio_app` | `portfolio_app_test` | `portfolio` | Service tests against portfolio |
+| `portfolio_migrator` | `portfolio_migrator_test` | (default) | Flyway against portfolio (xq-db scripts) |
+
+`portfolio_app` has `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on portfolio tables (including `portfolio.asset`). History-style tables (`unit_transaction`, `asset_price`, `fx_rate`) are **append-only**: triggers reject `UPDATE`, `DELETE`, and `TRUNCATE` even when grants would allow them.
+
+### Local smoke (portfolio)
+
+Stop anything else on host port 5432, then:
+
+```bash
+docker pull ghcr.io/experiencequality/xq-db-postgres:18.7-latest
+
+docker run --rm -d --name xq-db-dev \
+  -p 5432:5432 \
+  -e POSTGRES_PASSWORD=local-dev \
+  ghcr.io/experiencequality/xq-db-postgres:18.7-latest
+
+# wait until Postgres accepts connections, then (host psql):
+PGPASSWORD=portfolio_app_test psql -h localhost -U portfolio_app -d xq \
+  -c 'select * from portfolio.asset'
+
+# same check without a host psql client:
+docker exec -e PGPASSWORD=portfolio_app_test xq-db-dev \
+  psql -h 127.0.0.1 -U portfolio_app -d xq -c 'select * from portfolio.asset'
+
+docker rm -f xq-db-dev
+```
+
+Repeat with `ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha>` (pin from `xq.db.postgres.image` in a jOOQ test jar) for the immutable tag path.
+
+Testcontainers and jar-driven image pins: [`docs/how_to_use.md`](docs/how_to_use.md). Until tests take the jar, you can keep pins in `src/test/resources/xq-db.properties`.
 
 ## Migrate prod
 

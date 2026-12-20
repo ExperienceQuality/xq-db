@@ -8,7 +8,7 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 - `guard/{routine,exercise}.sql` — idempotent schema + grants; must run as matching `*_migrator`
 - `flyway/{routine,exercise}.toml` — per-schema Flyway 13 TOML (`schemas` under `[environments.default]`)
 - `migrations/{routine,exercise}/` — V1 table SQL only; no schema/extension/role/grant DDL
-- `image/Dockerfile` — TEST-ONLY GHCR image `ghcr.io/experiencequality/xq-db-postgres:18.7-<sha>`
+- `image/Dockerfile` — TEST-ONLY GHCR image `ghcr.io/experiencequality/xq-db-postgres:18.7-<sha>`; connection settings (roles, JDBC, `docker run`) documented README **Test image** + `docs/how_to_use.md` (#19)
 - `image/initdb/00-roles.sql` — test-only roles (`*_test` passwords); `10-xq.sql` gitignored dump from CI
 - `scripts/lint-migrations.sh` — naming + forbidden DDL
 - `scripts/build-db.sh` — throwaway `postgres:18.7-bookworm` + Flyway verify on localhost:5432
