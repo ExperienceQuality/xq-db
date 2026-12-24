@@ -1,0 +1,43 @@
+{
+  "name": "@experiencequality/xq-db-portfolio-kysely",
+  "version": "1.0.0",
+  "description": "Generated Kysely types and helpers for the portfolio schema (xq-db). See docs/adr/0001-ts-db-client-kysely.md.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "kysely": "^0.29.0",
+    "pg": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/pg": "8.11.10",
+    "kysely": "0.29.10",
+    "kysely-codegen": "0.20.0",
+    "pg": "8.23.1",
+    "typescript": "5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ExperienceQuality/xq-db.git",
+    "directory": "client/portfolio-kysely"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

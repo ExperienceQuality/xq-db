@@ -1,0 +1,13 @@
+{
+  "dialect": "postgres",
+  "url": "postgres://postgres:ci@127.0.0.1:5432/xq",
+  "includePattern": "portfolio.*",
+  "excludePattern": "portfolio.flyway_schema_history",
+  "outFile": "./src/generated/db.types.ts",
+  "overrides": {
+    "columns": {
+      "portfolio.unit_transaction.direction": "'ADD' | 'SUBTRACT'",
+      "portfolio.unit_transaction.signed_units": "Generated<ColumnType<string, never, never>>"
+    }
+  }
+}
