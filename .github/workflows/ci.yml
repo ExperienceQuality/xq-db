@@ -25,6 +25,21 @@ jobs:
         run: bash scripts/lint-migrations.sh
       - name: Build and verify throwaway xq database
         run: bash scripts/build-db.sh
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/portfolio-kysely/package-lock.json
+      - name: Portfolio Kysely client — install, codegen, build, smoke
+        run: |
+          cd client/portfolio-kysely
+          npm ci
+          cd "$GITHUB_WORKSPACE"
+          bash scripts/codegen-kysely.sh
+          cd client/portfolio-kysely
+          npm run build
+          npm run smoke
       - name: Tear down
         if: always()
         run: docker rm -f xq-db-ci
