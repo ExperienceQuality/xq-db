@@ -1,3 +1,6 @@
 image/initdb/10-xq.sql
 .gradle/
 **/build/
+client/portfolio-kysely/node_modules/
+client/portfolio-kysely/dist/
+client/portfolio-kysely/src/generated/
