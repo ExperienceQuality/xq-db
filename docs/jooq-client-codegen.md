@@ -92,8 +92,8 @@ Owned by **xq-db**, not by each service:
 
 - `client/` Gradle multi-project (`routine-jooq`, `exercise-jooq`, `portfolio-jooq`).
 - `JOOQ_VERSION` (and related pins) in `versions.env` alongside `PG_VERSION` / `FLYWAY_VERSION`.
-- CI on `main`: lint → build-db → codegen → publish packages → dump → publish image.
-- Generated sources are **not** committed; CI generates and publishes.
+- PR CI: lint → build-db → (jOOQ codegen in jOOQ publish workflow only). On `main`, **Publish image** runs after CI and dumps schemas to GHCR. **jOOQ clients** are published only by manual **Publish jOOQ clients** (`workflow_dispatch`), not on every CI run.
+- Generated sources are **not** committed; publish workflows codegen and package at release time.
 
 ### 6. Runtime in services
 

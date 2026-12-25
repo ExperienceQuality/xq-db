@@ -41,7 +41,10 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | Path | Role |
 |------|------|
 | `client/{routine,exercise,portfolio}-jooq/` | Test-only jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen from throwaway migrated DB |
+| `client/portfolio-kysely/` | Runtime + test Kysely client (`@experiencequality/xq-db-portfolio-kysely`); codegen from throwaway migrated DB |
 | `docs/how_to_use.md` | Test-only consumer guide for jOOQ client jars (test deps, pins, typed assertions) |
+| `docs/how_to_use_kysely.md` | TypeScript consumer guide for Kysely clients (install, `createPortfolioDb`, SQLSTATEs) |
+| `docs/adr/0001-ts-db-client-kysely.md` | ADR: TypeScript DB client stack (Kysely + kysely-codegen) |
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
@@ -52,7 +55,9 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `scripts/lint-migrations.sh` | Naming + forbidden DDL lint |
 | `scripts/build-db.sh` | Throwaway Postgres 18.7: roles → guard → Flyway → privilege checks |
 | `scripts/codegen-jooq.sh` | After build-db: jOOQ codegen for routine/exercise/portfolio + embed `xq-db.properties` into jars |
+| `scripts/codegen-kysely.sh` | After build-db: kysely-codegen for portfolio + embed `xqDbPins` into the TS package build |
 | `scripts/publish-jooq-clients.sh` | After build-db: codegen + publish one `com.xq:xq-db-<schema>-jooq` (`<schema> <semver>`; `--local` for Maven local) |
+| `scripts/publish-ts-clients.sh` | After build-db: codegen + publish one `@experiencequality/xq-db-<schema>-kysely` (`<schema> <semver>`; `--dry-run` for pack only) |
 | `scripts/publish-image.sh` | Build/smoke-test (and optionally push) GHCR tags `18.7-<sha>` + `18.7-latest` |
 | `scripts/migrate-prod.sh` | Guard → Flyway against Neon `xq` on the **direct** endpoint |
 
@@ -78,7 +83,7 @@ Requires a migrated throwaway DB from `scripts/build-db.sh` (container `xq-db-ci
 Each jar embeds:
 
 ```properties
-xq.db.schema=<routine|exercise>
+xq.db.schema=<routine|exercise|portfolio>
 xq.db.min.schema.version=<max applied Flyway version for that schema>
 xq.db.postgres.image=ghcr.io/experiencequality/xq-db-postgres:18.7-<git-sha>
 xq.db.postgres.image.latest=ghcr.io/experiencequality/xq-db-postgres:18.7-latest
@@ -113,11 +118,35 @@ docker rm -f xq-db-ci
 
 Embedded `xq-db.properties` in each jar must match that build’s image SHA (`GITHUB_SHA` / `XQ_DB_GIT_SHA`) and Flyway max version for the schema.
 
+### Publish TypeScript clients (GitHub Packages)
+
+Package: `@experiencequality/xq-db-portfolio-kysely` at `https://npm.pkg.github.com` (scope `@experiencequality`).
+
+**Version is always an explicit semver.** Manual only: Actions → **Publish TS clients** on `main` with `schema` = `portfolio`, `version`, and `dry_run` (default **true** → `npm publish --dry-run`). Each schema has its own semver. Run from the same `main` commit as the GHCR image consumers need. See [`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md).
+
+Local:
+
+```bash
+bash scripts/build-db.sh
+bash scripts/publish-ts-clients.sh portfolio 1.0.0 --dry-run
+# Real publish (needs NODE_AUTH_TOKEN with packages:write):
+# bash scripts/publish-ts-clients.sh portfolio 1.0.0
+docker rm -f xq-db-ci
+```
+
+Embedded `xqDbPins` must match that build’s image SHA and Flyway max version for `portfolio`.
+
 ## Consume jOOQ clients (test-only)
 
 jOOQ jars are **test-only** (`testImplementation`). They are not a runtime dependency. Production data access is Spring `JdbcClient` (`xq-svc-routine`, `xq-svc-exercice`) or Spring Data JPA (`xq-svc-portfolio`).
 
 See **[`docs/how_to_use.md`](docs/how_to_use.md)** — test dependency, GH Packages credentials, Testcontainers pins, and a test-only typed-query sketch. Design background: [`docs/jooq-client-codegen.md`](docs/jooq-client-codegen.md).
+
+## Consume TypeScript clients (Kysely)
+
+`@experiencequality/xq-db-portfolio-kysely` is **runtime-approved where `portfolio` is deployed** (and in tests). Peers: `kysely`, `pg`; you own the pool. Unlike jOOQ jars, this package is intended for service runtime code where the schema exists.
+
+See **[`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md)** — npm install, `createPortfolioDb(pool)`, type rules (`numeric` as `string`), and SQLSTATE `55000` / `XQ001`. Design: [`docs/adr/0001-ts-db-client-kysely.md`](docs/adr/0001-ts-db-client-kysely.md).
 
 ## Test image (GHCR)
 
@@ -197,9 +226,10 @@ Order per schema: guard → Flyway info → migrate → guard → validate → i
 
 1. PR → CI (`Guard and migrations`) on throwaway Postgres 18.7  
 2. Merge to `main` → **Publish image** pushes `…:18.7-<sha>` and `…:18.7-latest`  
-3. When a new client jar is needed: **Actions → Publish jOOQ clients** on `main` with `schema` + explicit semver (embeds that commit’s image SHA + Flyway max for that schema only)  
-4. Tests that use the client bump `testImplementation` `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md))  
-5. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
+3. When a new jOOQ jar is needed: **Actions → Publish jOOQ clients** on `main` with `schema` + explicit semver (embeds that commit’s image SHA + Flyway max for that schema only)  
+4. When a new TypeScript client is needed: **Actions → Publish TS clients** on `main` with `schema` + explicit semver (`dry_run` first)  
+5. Tests bump `testImplementation` `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md)); services bump `@experiencequality/xq-db-portfolio-kysely` (see [`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md))  
+6. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
 
 ## Expand / contract
 
