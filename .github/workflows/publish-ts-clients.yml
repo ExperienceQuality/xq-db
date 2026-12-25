@@ -1,0 +1,74 @@
+name: Publish TS clients
+
+# Explicit semver via workflow_dispatch only.
+# Image publish stays automatic after CI on main. Run this from the same
+# main commit when consumers need a new npm client.
+
+on:
+  workflow_dispatch:
+    inputs:
+      schema:
+        description: Schema whose TypeScript client to publish.
+        required: true
+        type: choice
+        options:
+          - portfolio
+      version:
+        description: Semver for that schema's npm package (e.g. 1.0.0). No SNAPSHOT or latest.
+        required: true
+        type: string
+      dry_run:
+        description: If true, run npm publish --dry-run only (no upload to GitHub Packages).
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-ts-clients
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Codegen and publish TS client
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v6
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://npm.pkg.github.com
+          scope: "@experiencequality"
+          cache: npm
+          cache-dependency-path: client/portfolio-kysely/package-lock.json
+
+      - name: Build migrated database
+        run: bash scripts/build-db.sh
+
+      - name: Publish TS client (dry-run)
+        if: ${{ inputs.dry_run }}
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          XQ_DB_GIT_SHA: ${{ github.sha }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish-ts-clients.sh "${{ inputs.schema }}" "${{ inputs.version }}" --dry-run
+
+      - name: Publish TS client to GitHub Packages
+        if: ${{ !inputs.dry_run }}
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          XQ_DB_GIT_SHA: ${{ github.sha }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish-ts-clients.sh "${{ inputs.schema }}" "${{ inputs.version }}"
+
+      - name: Tear down
+        if: always()
+        run: docker rm -f xq-db-ci || true
