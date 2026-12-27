@@ -11,6 +11,8 @@ import { lstatSync, realpathSync, readdirSync } from 'node:fs';
 const execFileP = promisify(execFile);
 
 export const EXCLUDE_LINE = '/.squad/worktrees/';
+export const EXCLUDE_RUN_LINE = '/.squad/run/';
+export const EXCLUDE_LINES = [EXCLUDE_LINE, EXCLUDE_RUN_LINE];
 export const SCAN_CAP = 10000;
 
 export function blocked(code, message, extra = {}) {
@@ -217,11 +219,13 @@ export async function ensureExcludeLine(commonDir) {
     }
   }
   // Match lines regardless of LF/CRLF endings without rewriting them.
-  if (content.split('\n').some((l) => l.replace(/\r$/, '') === EXCLUDE_LINE)) return null;
+  const lines = content.split('\n').map((l) => l.replace(/\r$/, ''));
+  const missing = EXCLUDE_LINES.filter((line) => !lines.includes(line));
+  if (missing.length === 0) return null;
   try {
     await fs.mkdir(infoDir, { recursive: true });
     const separator = content && !content.endsWith('\n') ? '\n' : '';
-    await fs.appendFile(excludePath, separator + EXCLUDE_LINE + '\n');
+    await fs.appendFile(excludePath, separator + missing.map((l) => `${l}\n`).join(''));
   } catch (err) {
     return blocked('RECOVERY_REQUIRED', `cannot append exclude: ${err.message}`);
   }
