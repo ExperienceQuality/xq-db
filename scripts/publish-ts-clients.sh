@@ -104,7 +104,6 @@ bash scripts/codegen-kysely.sh
 
 (
   cd "$PKG_DIR"
-  npm ci
   npm version "$VERSION" --no-git-tag-version --allow-same-version
   npm run build
 )
