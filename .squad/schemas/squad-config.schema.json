@@ -53,6 +53,7 @@
         "path": { "type": "string" },
         "cursor_profile": { "type": "string" },
         "cursor_path": { "type": "string" },
+        "codex_profile": { "type": "string" },
         "description": { "type": "string" },
         "managed": { "type": "boolean" }
       }

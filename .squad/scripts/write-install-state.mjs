@@ -2,11 +2,9 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import { createReadStream, existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
-
-const MANAGED_PREFIXES = ['.squad/', '.cursor/'];
+import { normalizeRuntime, pathAllowedForRuntime } from './runtime-select.mjs';
 
 async function hashFile(path) {
   const hash = createHash('sha256');
@@ -22,7 +20,7 @@ async function listFiles(dir) {
   const stack = [dir];
   while (stack.length) {
     const current = stack.pop();
-    const entries = await import('node:fs/promises').then(m => m.readdir(current, { withFileTypes: true }));
+    const entries = await import('node:fs/promises').then((m) => m.readdir(current, { withFileTypes: true }));
     for (const entry of entries) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) {
@@ -35,27 +33,26 @@ async function listFiles(dir) {
   return files.sort();
 }
 
-export async function writeInstallState(targetDir, version, extractDir) {
+export async function writeInstallState(targetDir, version, extractDir, { runtime = 'cursor' } = {}) {
   const squadDir = join(targetDir, '.squad');
   await mkdir(squadDir, { recursive: true });
+  const selectedRuntime = normalizeRuntime(runtime);
 
   const managedFiles = {};
   const files = await listFiles(extractDir);
   for (const file of files) {
-    const rel = relative(extractDir, file);
+    const rel = relative(extractDir, file).split('\\').join('/');
+    if (!pathAllowedForRuntime(rel, selectedRuntime)) continue;
     if (rel === 'AGENTS.md') {
       managedFiles[rel] = await hashFile(file);
       continue;
     }
-    if (!MANAGED_PREFIXES.some((p) => rel.startsWith(p))) continue;
     const installed = join(targetDir, rel);
-    if (rel === '.cursor/hooks.json') {
-      // Merge-managed: record the merged result actually on disk.
+    if (rel === '.cursor/hooks.json' || rel === '.codex/hooks.json') {
       managedFiles[rel] = await hashFile(existsSync(installed) ? installed : file);
       continue;
     }
     const hash = await hashFile(file);
-    // A pre-existing consumer file kept at install time stays consumer-owned.
     if (existsSync(installed) && (await hashFile(installed)) !== hash) continue;
     managedFiles[rel] = hash;
   }
@@ -69,18 +66,19 @@ export async function writeInstallState(targetDir, version, extractDir) {
     release_tag: squadJson.release_tag,
     config_schema_version: squadJson.config_schema_version,
     memory_schema_version: squadJson.memory_schema_version,
+    runtime: selectedRuntime,
     installed_at: new Date().toISOString(),
     managed_files: managedFiles,
     retired_files: {},
-    ownership: squadJson.ownership
+    ownership: squadJson.ownership,
   };
 
   await writeFile(join(squadDir, 'install-state.json'), JSON.stringify(state, null, 2) + '\n', 'utf8');
 }
 
 async function main() {
-  const [targetDir, version, extractDir] = process.argv.slice(2);
-  await writeInstallState(targetDir, version, extractDir);
+  const [targetDir, version, extractDir, runtime] = process.argv.slice(2);
+  await writeInstallState(targetDir, version, extractDir, { runtime });
 }
 
 function isMain() {
