@@ -42,6 +42,7 @@ rm -f "$GEN/db.types.ts" "$GEN/pins.ts"
 
 (
   cd "$PKG"
+  npm ci
   npx kysely-codegen --url "$JDBC_URL"
 )
 
