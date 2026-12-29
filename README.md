@@ -45,6 +45,7 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `docs/how_to_use.md` | Test-only consumer guide for jOOQ client jars (test deps, pins, typed assertions) |
 | `docs/how_to_use_kysely.md` | TypeScript consumer guide for Kysely clients (install, `createPortfolioDb`, SQLSTATEs) |
 | `docs/adr/0001-ts-db-client-kysely.md` | ADR: TypeScript DB client stack (Kysely + kysely-codegen) |
+| `docs/adr/0002-python-db-client-sqlalchemy.md` | ADR: Python DB client stack (SQLAlchemy + sqlacodegen) |
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
 | `guard/*.sql` | Idempotent schema ownership, DML grants, Flyway-history SELECT for app roles |
 | `flyway/*.toml` | Per-schema Flyway config (`createSchemas = false`) |
