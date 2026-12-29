@@ -4,12 +4,13 @@ Generated [SQLAlchemy](https://www.sqlalchemy.org/) declarative models for the `
 
 ## Install
 
-From a GitHub Release wheel/sdist, or from this directory during development:
+From a GitHub Release wheel/sdist, or from the **repo root** during development (uv workspace):
 
 ```bash
-uv sync
+cd ../..   # xq-db root
+uv sync --package xq-db-portfolio-sqlalchemy
 # Async sessions:
-uv sync --extra asyncio
+uv sync --package xq-db-portfolio-sqlalchemy --extra asyncio
 ```
 
 Runtime dependencies: `SQLAlchemy>=2.1,<3`, `psycopg>=3.3,<4`.

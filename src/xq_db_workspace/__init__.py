@@ -1,0 +1,1 @@
+"""Workspace tooling for xq-db Python client publish (not a consumer package)."""

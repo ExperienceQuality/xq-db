@@ -51,11 +51,10 @@ jobs:
         run: |
           bash scripts/codegen-sqlalchemy.sh
           git diff --exit-code -- client/portfolio-sqlalchemy/src/xq_db_portfolio_sqlalchemy/models.py
-          cd client/portfolio-sqlalchemy
-          uv sync --group dev --extra asyncio
-          uv run mypy
-          uv run python scripts/smoke.py --mode sync
-          uv run python scripts/smoke.py --mode async
+          uv sync --frozen --package xq-db-portfolio-sqlalchemy --group dev --extra asyncio
+          uv run --package xq-db-portfolio-sqlalchemy --directory client/portfolio-sqlalchemy mypy
+          uv run --package xq-db-portfolio-sqlalchemy --directory client/portfolio-sqlalchemy python scripts/smoke.py --mode sync
+          uv run --package xq-db-portfolio-sqlalchemy --directory client/portfolio-sqlalchemy python scripts/smoke.py --mode async
       - name: Tear down
         if: always()
         run: docker rm -f xq-db-ci

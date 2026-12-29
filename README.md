@@ -42,8 +42,10 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 |------|------|
 | `client/{routine,exercise,portfolio}-jooq/` | Test-only jOOQ client modules (`com.xq:xq-db-*-jooq`); codegen from throwaway migrated DB |
 | `client/portfolio-kysely/` | Runtime + test Kysely client (`@experiencequality/xq-db-portfolio-kysely`); codegen from throwaway migrated DB |
+| `client/portfolio-sqlalchemy/` | Runtime + test SQLAlchemy client (`xq-db-portfolio-sqlalchemy` / `xq_db_portfolio_sqlalchemy`); codegen from throwaway migrated DB |
 | `docs/how_to_use.md` | Test-only consumer guide for jOOQ client jars (test deps, pins, typed assertions) |
 | `docs/how_to_use_kysely.md` | TypeScript consumer guide for Kysely clients (install, `createPortfolioDb`, SQLSTATEs) |
+| `docs/how_to_use_sqlalchemy.md` | Python consumer guide for SQLAlchemy client (GitHub Release wheel, sync/async, SQLSTATEs) |
 | `docs/adr/0001-ts-db-client-kysely.md` | ADR: TypeScript DB client stack (Kysely + kysely-codegen) |
 | `docs/adr/0002-python-db-client-sqlalchemy.md` | ADR: Python DB client stack (SQLAlchemy + sqlacodegen) |
 | `docs/jooq-client-codegen.md` | Design: semver jars + embedded image/min-schema pins |
@@ -57,6 +59,8 @@ Gradle client modules read `JOOQ_VERSION` for the Open Source jOOQ dependency (s
 | `scripts/build-db.sh` | Throwaway Postgres 18.7: roles → guard → Flyway → privilege checks |
 | `scripts/codegen-jooq.sh` | After build-db: jOOQ codegen for routine/exercise/portfolio + embed `xq-db.properties` into jars |
 | `scripts/codegen-kysely.sh` | After build-db: kysely-codegen for portfolio + embed `xqDbPins` into the TS package build |
+| `scripts/codegen-sqlalchemy.sh` | After build-db: sqlacodegen for portfolio into `client/portfolio-sqlalchemy` |
+| `pyproject.toml` | uv workspace root + `ci-publish` console script for Python client GitHub Releases |
 | `scripts/publish-jooq-clients.sh` | After build-db: codegen + publish one `com.xq:xq-db-<schema>-jooq` (`<schema> <semver>`; `--local` for Maven local) |
 | `scripts/publish-ts-clients.sh` | After build-db: codegen + publish one `@experiencequality/xq-db-<schema>-kysely` (`<schema> <semver>`; `--dry-run` for pack only) |
 | `scripts/publish-image.sh` | Build/smoke-test (and optionally push) GHCR tags `18.7-<sha>` + `18.7-latest` |
@@ -137,6 +141,25 @@ docker rm -f xq-db-ci
 
 Embedded `xqDbPins` must match that build’s image SHA and Flyway max version for `portfolio`.
 
+### Publish Python clients (GitHub Releases)
+
+Package: `xq-db-portfolio-sqlalchemy` (import `xq_db_portfolio_sqlalchemy`) on GitHub Releases for `ExperienceQuality/xq-db`.
+
+**Version is the static `project.version` in `client/portfolio-sqlalchemy/pyproject.toml`** (currently **1.0.0**). Manual only: Actions → **Publish Python clients** on `main` (no inputs). The org reusable workflow creates release tag `xq-db-portfolio-sqlalchemy-v{version}` with wheel and sdist when that tag does not exist yet; re-runs skip. Approved for **runtime services and tests** where `portfolio` is deployed.
+
+First release tag after merge: **`xq-db-portfolio-sqlalchemy-v1.0.0`** (David runs publish when consumers need the wheel).
+
+Local build (same contract as CI publish):
+
+```bash
+uv sync --frozen
+cd client/portfolio-sqlalchemy
+uv run --frozen ci-publish
+ls dist/
+```
+
+See [`docs/how_to_use_sqlalchemy.md`](docs/how_to_use_sqlalchemy.md).
+
 ## Consume jOOQ clients (test-only)
 
 jOOQ jars are **test-only** (`testImplementation`). They are not a runtime dependency. Production data access is Spring `JdbcClient` (`xq-svc-routine`, `xq-svc-exercice`) or Spring Data JPA (`xq-svc-portfolio`).
@@ -148,6 +171,12 @@ See **[`docs/how_to_use.md`](docs/how_to_use.md)** — test dependency, GH Packa
 `@experiencequality/xq-db-portfolio-kysely` is **runtime-approved where `portfolio` is deployed** (and in tests). Peers: `kysely`, `pg`; you own the pool. Unlike jOOQ jars, this package is intended for service runtime code where the schema exists.
 
 See **[`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md)** — npm install, `createPortfolioDb(pool)`, type rules (`numeric` as `string`), and SQLSTATE `55000` / `XQ001`. Design: [`docs/adr/0001-ts-db-client-kysely.md`](docs/adr/0001-ts-db-client-kysely.md).
+
+## Consume Python clients (SQLAlchemy)
+
+`xq-db-portfolio-sqlalchemy` is **runtime-approved where `portfolio` is deployed** (and in tests). Dependencies: SQLAlchemy 2.1+ and psycopg 3; you own the engine or pool.
+
+See **[`docs/how_to_use_sqlalchemy.md`](docs/how_to_use_sqlalchemy.md)** — install from the GitHub Release wheel, sync and async sessions, omit `signed_units` on insert (`428C9`), `decimal.localcontext(prec=38)`, and SQLSTATE `55000` / `XQ001` / `23514` via `get_sqlstate`. Design: [`docs/adr/0002-python-db-client-sqlalchemy.md`](docs/adr/0002-python-db-client-sqlalchemy.md).
 
 ## Test image (GHCR)
 
@@ -229,8 +258,9 @@ Order per schema: guard → Flyway info → migrate → guard → validate → i
 2. Merge to `main` → **Publish image** pushes `…:18.7-<sha>` and `…:18.7-latest`  
 3. When a new jOOQ jar is needed: **Actions → Publish jOOQ clients** on `main` with `schema` + explicit semver (embeds that commit’s image SHA + Flyway max for that schema only)  
 4. When a new TypeScript client is needed: **Actions → Publish TS clients** on `main` with `schema` + explicit semver (`dry_run` first)  
-5. Tests bump `testImplementation` `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md)); services bump `@experiencequality/xq-db-portfolio-kysely` (see [`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md))  
-6. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
+5. When a new Python client is needed: **Actions → Publish Python clients** on `main` (bumps `project.version` in `client/portfolio-sqlalchemy/pyproject.toml` first, then publish creates `xq-db-portfolio-sqlalchemy-v{version}`)  
+6. Tests bump `testImplementation` `com.xq:xq-db-*-jooq` (see [`docs/how_to_use.md`](docs/how_to_use.md)); services bump `@experiencequality/xq-db-portfolio-kysely` (see [`docs/how_to_use_kysely.md`](docs/how_to_use_kysely.md)) and install `xq-db-portfolio-sqlalchemy` from Releases (see [`docs/how_to_use_sqlalchemy.md`](docs/how_to_use_sqlalchemy.md))  
+7. David runs **Actions → Migrate prod** against Neon `xq` (direct endpoint)
 
 ## Expand / contract
 
