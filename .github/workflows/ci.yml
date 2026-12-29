@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - name: Load toolchain versions
+        run: |
+          grep -E '^(PYTHON_VERSION|PG_VERSION)=' versions.env >> "$GITHUB_ENV"
       - name: Lint migrations
         run: bash scripts/lint-migrations.sh
       - name: Build and verify throwaway xq database
@@ -40,6 +43,19 @@ jobs:
           cd client/portfolio-kysely
           npm run build
           npm run smoke
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Portfolio SQLAlchemy — regen-diff, mypy, smoke (sync + async)
+        run: |
+          bash scripts/codegen-sqlalchemy.sh
+          git diff --exit-code -- client/portfolio-sqlalchemy/src/xq_db_portfolio_sqlalchemy/models.py
+          cd client/portfolio-sqlalchemy
+          uv sync --group dev --extra asyncio
+          uv run mypy
+          uv run python scripts/smoke.py --mode sync
+          uv run python scripts/smoke.py --mode async
       - name: Tear down
         if: always()
         run: docker rm -f xq-db-ci
