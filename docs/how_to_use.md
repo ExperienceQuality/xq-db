@@ -4,6 +4,8 @@ Test-only consumer guide for the published schema jars. Design / codegen details
 
 **TypeScript (portfolio):** runtime + tests — see [`how_to_use_kysely.md`](how_to_use_kysely.md).
 
+**Python (portfolio):** runtime + tests — see [`how_to_use_sqlalchemy.md`](how_to_use_sqlalchemy.md).
+
 The jOOQ clients are **test-only**. They are not a runtime dependency of any service. Production data access stays in the service: Spring `JdbcClient` for `xq-svc-routine` and `xq-svc-exercice`, Spring Data JPA for `xq-svc-portfolio`.
 
 ## What you get

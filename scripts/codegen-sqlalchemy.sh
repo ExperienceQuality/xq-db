@@ -46,9 +46,10 @@ fi
 
 echo "codegen-sqlalchemy: portfolio models (PG_VERSION=$PG_VERSION tables=$tables)"
 
+uv sync --frozen --package xq-db-portfolio-sqlalchemy --group dev
+
 (
   cd "$PKG"
-  uv sync --group dev
   uv run sqlacodegen \
     --generator declarative \
     --schemas portfolio \

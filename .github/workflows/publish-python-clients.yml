@@ -1,0 +1,24 @@
+name: Publish Python clients
+
+# Manual GitHub Release for Python wheels/sdist (org python-publish.yml).
+# Run on main after consumers need a new client; first tag xq-db-portfolio-sqlalchemy-v1.0.0.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-python-clients
+  cancel-in-progress: false
+
+jobs:
+  publish-portfolio-sqlalchemy:
+    name: Publish portfolio SQLAlchemy client
+    if: github.ref == 'refs/heads/main'
+    uses: ExperienceQuality/.github/.github/workflows/python-publish.yml@v2
+    with:
+      working-directory: client/portfolio-sqlalchemy
+      tag-prefix: xq-db-portfolio-sqlalchemy-
+      python-version: "3.13"
